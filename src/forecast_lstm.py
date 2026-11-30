@@ -137,6 +137,15 @@ def main(root, hub="HB_NORTH"):
         print(f"  seed {seed}: best epoch {ep}, val MAE {score:.2f}")
     n_ep = int(np.mean(epochs))
 
+    # 2024 forecasts from the same recipe (fixed epochs, three seeds) trained on 2022-2023 only;
+    # combine_forecasts.py learns combination weights from them. train() reseeds every call,
+    # so these extra fits leave the 2025 forecasts below unchanged.
+    val_preds = []
+    for seed in SEEDS:
+        model, _, _ = train(s_seq(seq[tr]), s_st(static[tr]), s_y(y[tr]), seed, n_ep)
+        val_preds.append(s_y.mu + s_y.sd * predict(model, s_seq(seq[va]), s_st(static[va])))
+    val_pred = np.sinh(np.mean(val_preds, axis=0))
+
     trva = tr | va
     s_seq, s_st, s_y = scalers(trva)
     preds = []
@@ -161,6 +170,17 @@ def main(root, hub="HB_NORTH"):
     feats = pd.read_csv(os.path.join(root, "data", "processed", "features.csv"))
     act = feats[feats["split"] == "test"][["date", "he", "price"]].merge(ens, on=["date", "he"])
     print(f"ensemble (LightGBM + LSTM) test MAE {np.mean(np.abs(act['pred'] - act['price'])):.2f}")
+
+    val_out = pd.DataFrame({"date": np.repeat(pd.to_datetime(days[va]).strftime("%Y-%m-%d"), 24),
+                            "he": np.tile(np.arange(1, 25), va.sum()), "pred": val_pred.ravel()})
+    val_out.to_csv(os.path.join(res, "valpred_lstm.csv"), index=False)
+    lgbm_val_path = os.path.join(res, "valpred_lgbm.csv")
+    if os.path.exists(lgbm_val_path):
+        ens_val = pd.read_csv(lgbm_val_path).merge(val_out, on=["date", "he"], suffixes=("_lgbm", "_lstm"))
+        ens_val["pred"] = (ens_val["pred_lgbm"] + ens_val["pred_lstm"]) / 2
+        ens_val[["date", "he", "pred"]].to_csv(os.path.join(res, "valpred_ensemble.csv"), index=False)
+    act_va = feats[feats["split"] == "val"][["date", "he", "price"]].merge(val_out, on=["date", "he"])
+    print(f"LSTM 2024 forecasts from the 2022-2023 fit: MAE {np.mean(np.abs(act_va['pred'] - act_va['price'])):.2f}")
 
 
 if __name__ == "__main__":

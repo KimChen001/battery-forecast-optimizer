@@ -19,3 +19,14 @@ robustness_hb_west/data/
 Thumbs.db
 desktop.ini
 ~$*
+
+# Hand-off copies for teammates (shared via Google Drive)
+handoff/
+
+# Internal drafts and Chinese-language copies (shared privately, not published)
+Group6_Team_Briefing.docx
+Group6_Report_Matching_Plan.docx
+Group6_Team_Memo_3pages.pdf
+Group6_讲解*.pdf
+Group6_Project_Explained_中文.*
+Group6_Consulting_Template.potx

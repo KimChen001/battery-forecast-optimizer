@@ -1,0 +1,9 @@
+comparison,gain_$,CI95_low_$,CI95_high_$,share_boot_<=0
+optimizer on the naive forecast: MILP minus rule of thumb,384637.1522895432,167471.31045486094,781332.584248785,0.0
+optimizer on the ensemble forecast: MILP minus rule of thumb,343968.88998439896,238091.93386083317,477142.1823304757,0.0
+optimizer on the naive forecast: MILP minus simple 2-hour rule,681908.9522895429,362543.166129305,1196067.369328005,0.0
+better forecast with the MILP: ensemble minus naive,289526.83769485576,179994.8864598647,397658.2361429385,0.0
+better forecast with the rule of thumb: ensemble minus naive,330195.1,116045.04,677977.2424999988,0.0
+both: ensemble + MILP minus naive + rule of thumb,674163.9899843989,390826.3592579355,1119609.9873513572,0.0
+optimizer gain minus forecast gain (is one bigger?),95110.31459468752,-144662.49150431203,496547.5125938572,0.301
+perfect prices + rule of thumb minus naive + MILP,236323.74771045678,100003.55730243461,363942.0631238089,0.0002

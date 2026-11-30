@@ -98,6 +98,35 @@ def heuristic(prices, bat: Battery, k=2):
     return c, d, s
 
 
+def smart_rule(prices, bat: Battery, k=None):
+    """A stronger rule of thumb: one full cycle, charge before discharge, skip unprofitable days.
+
+    k = the battery's duration in hours (E / P, at least 1). For every split hour h, charge at
+    full power in the k cheapest forecast hours before h and sell the stored energy evenly over
+    the k dearest forecast hours from h on. Pick the split with the highest forecast profit
+    after efficiency losses and wear; if even that is not positive, do not trade that day.
+    No optimizer: it never splits power across hours, runs a second cycle or holds back energy.
+    """
+    p = np.asarray(prices, dtype=float)
+    T = len(p)
+    k = k or max(1, int(round(bat.e_max / bat.p_max)))
+    stored = min(bat.e_max - bat.s0, k * bat.p_max * bat.eta)    # energy added to the battery
+    q_c = stored / bat.eta / k                                   # grid-side MW in each charge hour
+    q_d = stored * bat.eta / k                                   # grid-side MW in each sell hour
+    best, plan = 0.0, None
+    for h in range(k, T - k + 1):
+        ci = np.argsort(p[:h], kind="stable")[:k]
+        di = h + np.argsort(p[h:], kind="stable")[-k:]
+        value = q_d * p[di].sum() - q_c * p[ci].sum() - bat.kappa * k * (q_c + q_d)
+        if value > best:
+            best, plan = value, (ci, di)
+    c, d = np.zeros(T), np.zeros(T)
+    if plan is not None:
+        c[plan[0]], d[plan[1]] = q_c, q_d
+    s = bat.s0 + np.cumsum(bat.eta * c - d / bat.eta)
+    return c, d, s
+
+
 def profit(actual_prices, c, d, bat: Battery):
     """Realized profit of a schedule settled at actual prices ($)."""
     p = np.asarray(actual_prices, dtype=float)

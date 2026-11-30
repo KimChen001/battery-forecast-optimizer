@@ -36,11 +36,15 @@ def main(root):
                              early_stopping_rounds=200, **base)
         m.fit(tr[FEATURES], tr["price_asinh"], eval_set=[(va[FEATURES], va["price_asinh"])],
               verbose=False)
-        score = mae(va["price"], np.sinh(m.predict(va[FEATURES])))
+        val_pred = np.sinh(m.predict(va[FEATURES]))
+        score = mae(va["price"], val_pred)
         print(f"  depth {depth}  min_child_weight {mcw:2d}  trees {m.best_iteration + 1:4d}  val MAE {score:.2f}")
         if best is None or score < best[0]:
-            best = (score, depth, mcw, m.best_iteration + 1)
-    score, depth, mcw, n_iter = best
+            best = (score, depth, mcw, m.best_iteration + 1, val_pred)
+    score, depth, mcw, n_iter, val_pred = best
+    # 2024 forecasts of the chosen setting, trained on 2022-2023 only (for combine_forecasts.py)
+    pd.DataFrame({"date": va["date"], "he": va["he"], "pred": val_pred}).to_csv(
+        os.path.join(root, "results", "valpred_xgb.csv"), index=False)
     print(f"best: depth {depth}, min_child_weight {mcw}, {n_iter} trees, val MAE {score:.2f} "
           f"(tuning took {time.time() - t0:.0f}s)")
 
