@@ -22,7 +22,7 @@ import pandas as pd
 from scipy.stats import spearmanr
 
 sys.path.insert(0, os.path.dirname(__file__))
-from battery import Battery, heuristic, profit, solve_milp
+from battery import Battery, heuristic, profit, smart_rule, solve_milp
 
 
 def day_matrix(df, col):
@@ -36,12 +36,15 @@ def main():
     ap.add_argument("--e-max", type=float, default=200.0)
     ap.add_argument("--p-max", type=float, default=100.0)
     ap.add_argument("--rte", type=float, default=0.90)
+    ap.add_argument("--s0-frac", type=float, default=0.0,
+                    help="start/end state of charge as a share of capacity")
     ap.add_argument("--tag", default="base")
-    ap.add_argument("--milp-only", action="store_true", help="skip the heuristic")
+    ap.add_argument("--milp-only", action="store_true", help="skip the two rules of thumb")
     args = ap.parse_args()
     methods = (("milp", solve_milp),) if args.milp_only else (
-        ("milp", solve_milp), ("heuristic", heuristic))
-    bat = Battery(p_max=args.p_max, e_max=args.e_max, rte=args.rte, kappa=args.kappa)
+        ("milp", solve_milp), ("heuristic", heuristic), ("smart_rule", smart_rule))
+    bat = Battery(p_max=args.p_max, e_max=args.e_max, rte=args.rte, kappa=args.kappa,
+                  s0=args.s0_frac * args.e_max)
     res_dir = os.path.join(args.root, "results")
 
     feats = pd.read_csv(os.path.join(args.root, "data", "processed", "features.csv"))
@@ -68,7 +71,11 @@ def main():
                                rmse=float(np.sqrt(np.mean((f - a) ** 2))),
                                spearman=float(spearmanr(f, a).statistic),
                                peak_hit=int(np.argmax(f) == np.argmax(a)),
-                               trough_hit=int(np.argmin(f) == np.argmin(a)))
+                               trough_hit=int(np.argmin(f) == np.argmin(a)),
+                               top2_peak=len(set(np.argsort(f)[-2:]) & set(np.argsort(a)[-2:])) / 2,
+                               top2_trough=len(set(np.argsort(f)[:2]) & set(np.argsort(a)[:2])) / 2,
+                               spike_err_sum=float(np.abs(f - a)[a > 100].sum()),
+                               spike_hours=int((a > 100).sum()))
                 daily.append(row)
                 if method == "milp":
                     sched.append(pd.DataFrame({"date": day, "he": range(1, 25), "forecast": src,
@@ -91,6 +98,9 @@ def main():
             "MAE": g["mae"].mean(), "RMSE": np.sqrt((g["rmse"] ** 2).mean()),
             "spearman": g["spearman"].mean(), "peak_hit_%": 100 * g["peak_hit"].mean(),
             "trough_hit_%": 100 * g["trough_hit"].mean(),
+            "top2_peak_%": 100 * g["top2_peak"].mean(),
+            "top2_trough_%": 100 * g["top2_trough"].mean(),
+            "spike_hour_MAE": g["spike_err_sum"].sum() / max(g["spike_hours"].sum(), 1),
             "profit_total_$": g["profit"].sum(),
             "profit_mean_day_$": g["profit"].mean(),
             "profit_median_day_$": g["profit"].median(),

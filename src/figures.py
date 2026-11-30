@@ -124,10 +124,11 @@ def fig_capture(root):
     style(ax, grid_axis="x")
     y = np.arange(len(order))[::-1]
     hgt = 0.36
-    for k, (m, off) in enumerate((("milp", hgt / 2 + 0.02), ("heuristic", -hgt / 2 - 0.02))):
+    for k, (m, off) in enumerate((("milp", hgt / 2 + 0.02), ("smart_rule", -hgt / 2 - 0.02))):
         vals = piv[m].to_numpy()
-        ax.barh(y + off, vals, height=hgt, color=COLOR[m], edgecolor=SURFACE, linewidth=2,
-                label="MILP optimization" if m == "milp" else "Simple rule (2 cheapest / 2 dearest hours)")
+        ax.barh(y + off, vals, height=hgt, color=COLOR["milp"] if m == "milp" else COLOR["heuristic"],
+                edgecolor=SURFACE, linewidth=2,
+                label="MILP optimization" if m == "milp" else "Rule of thumb (one cycle, only on days that pay)")
         for yi, v in zip(y + off, vals):
             ax.text(v + 0.8, yi, f"{v:.1f}%", va="center", fontsize=8, color=INK2)
     ax.set_yticks(y)
@@ -136,14 +137,16 @@ def fig_capture(root):
     ax.set_xlabel("2025 profit as % of perfect-foresight MILP", color=INK2, fontsize=9)
     ax.legend(frameon=False, fontsize=8.5, labelcolor=INK2, loc="upper center",
               bbox_to_anchor=(0.45, -0.13), ncol=2)
-    title(ax, "Optimization adds more than a perfect forecast does",
-          "Even with perfect prices the simple rule earns 75%, below naive forecast + MILP (81%)")
+    gain = piv["milp"] - piv["smart_rule"]
+    title(ax, "The optimizer adds about 10 points on every forecast",
+          f"MILP minus rule of thumb: {gain.drop('perfect').min():.0f} to {gain.drop('perfect').max():.0f} points "
+          f"for the six forecasts, {gain['perfect']:.0f} with perfect prices")
     save(fig, root, "fig2_capture_by_model.png")
 
 
 def fig_error_vs_profit(root):
     d = pd.read_csv(os.path.join(root, "results", "backtest_daily_base.csv"))
-    d = d[(d["method"] == "milp") & (d["forecast"] != "perfect")]
+    d = d[(d["method"] == "milp") & d["forecast"].isin(["ensemble", "lgbm", "lasso", "xgb", "lstm", "naive"])]
     perfect = pd.read_csv(os.path.join(root, "results", "backtest_daily_base.csv"))
     perfect = perfect[(perfect["method"] == "milp") & (perfect["forecast"] == "perfect")]
     d = d.merge(perfect[["date", "profit"]].rename(columns={"profit": "pf"}), on="date")
@@ -249,13 +252,109 @@ def fig_sensitivity(root):
     ax.set_xlabel("2025 profit as % of perfect foresight (MILP)", color=INK2, fontsize=9)
     ax.legend(frameon=False, fontsize=8.5, labelcolor=INK2, loc="upper left")
     title(ax, "The model ranking holds across battery assumptions",
-          "Naive trails LASSO, LightGBM and the ensemble in every scenario; higher wear cost widens the gaps")
+          "Naive trails LASSO, LightGBM and the ensemble in all nine scenarios")
     save(fig, root, "fig6_sensitivity.png")
+
+
+def fig_bridge(root):
+    """Profit bridge: rule of thumb on yesterday's prices -> + optimizer -> + better forecast -> perfect."""
+    s = pd.read_csv(os.path.join(root, "results", "backtest_summary_base.csv"))
+    tot = s.set_index(["forecast", "method"])["profit_total_$"] / 1e6
+    pf = tot["perfect", "milp"]
+    steps = [("Rule of thumb,\nnaive forecast", tot["naive", "smart_rule"], "total"),
+             ("+ MILP\noptimizer", tot["naive", "milp"] - tot["naive", "smart_rule"], "up"),
+             ("Naive\n+ MILP", tot["naive", "milp"], "total"),
+             ("+ better forecast\n(ensemble)", tot["ensemble", "milp"] - tot["naive", "milp"], "up"),
+             ("Ensemble\n+ MILP", tot["ensemble", "milp"], "total"),
+             ("Not knowing\ntomorrow", pf - tot["ensemble", "milp"], "gap"),
+             ("Perfect\nforesight", pf, "max")]
+    fig, ax = plt.subplots(figsize=(9, 4.6), facecolor=SURFACE)
+    style(ax)
+    level = 0.0
+    for i, (lab, v, kind) in enumerate(steps):
+        if kind in ("total", "max"):
+            ax.bar(i, v, width=0.62, color=INK if kind == "total" else NEUTRAL, edgecolor=SURFACE)
+            ax.text(i, v + 0.05, f"\\${v:.2f}M\n{100 * v / pf:.0f}%", ha="center", va="bottom", fontsize=8.5,
+                    color=INK)
+            level = v
+        else:
+            up = kind == "up"
+            ax.bar(i, v, bottom=level, width=0.62, color=COLOR["lgbm"] if up else SURFACE,
+                   edgecolor=COLOR["lgbm"] if up else INK2, linestyle="-" if up else "--", linewidth=1.2)
+            ax.text(i, level + v + 0.05, (f"+\\${1000 * v:.0f}k" if up else f"\\${1000 * v:.0f}k left"),
+                    ha="center", va="bottom", fontsize=8.5, color=COLOR["lgbm"] if up else INK2)
+            level += v
+    ax.set_xticks(range(len(steps)))
+    ax.set_xticklabels([s_[0] for s_ in steps], fontsize=8.5, color=INK)
+    ax.set_ylim(0, pf * 1.18)
+    ax.set_ylabel("2025 profit (\\$ million)", color=INK2, fontsize=9)
+    ax.grid(axis="x", visible=False)
+    title(ax, "The optimizer and a better forecast each add \\$0.3-0.4M",
+          "2025 backtest, 100 MW / 200 MWh battery; % = share of perfect-foresight profit")
+    save(fig, root, "fig8_profit_bridge.png")
+
+
+def fig_heatmap(root):
+    """Where the ensemble misses: mean absolute error by month and hour of day, 2025."""
+    feats = pd.read_csv(os.path.join(root, "data", "processed", "features.csv"))
+    t = feats[feats["split"] == "test"][["date", "he", "price"]]
+    e = t.merge(pd.read_csv(os.path.join(root, "results", "forecast_ensemble.csv")), on=["date", "he"])
+    e["err"] = (e["pred"] - e["price"]).abs()
+    e["month"] = pd.to_datetime(e["date"]).dt.month
+    piv = e.pivot_table(index="month", columns="he", values="err", aggfunc="mean")
+    fig, ax = plt.subplots(figsize=(9, 3.9), facecolor=SURFACE)
+    im = ax.imshow(piv.to_numpy(), aspect="auto", cmap="Blues")
+    ax.set_xticks(range(0, 24, 2))
+    ax.set_xticklabels(range(1, 25, 2), fontsize=8.5, color=INK2)
+    ax.set_yticks(range(12))
+    ax.set_yticklabels(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+                       fontsize=8.5, color=INK2)
+    ax.set_xlabel("Hour ending (Central time)", color=INK2, fontsize=9)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    cb = fig.colorbar(im, ax=ax, pad=0.02)
+    cb.set_label("Mean absolute error (\\$/MWh)", color=INK2, fontsize=8.5)
+    cb.ax.tick_params(labelsize=8, colors=INK2)
+    title(ax, "Errors pile up in the evening ramp, when a battery sells",
+          "Ensemble forecast, 2025: mean absolute error by month and hour")
+    save(fig, root, "fig9_error_heatmap.png")
+
+
+def fig_pipeline(root):
+    """The analysis pipeline as one strip of numbered stages with the tools used."""
+    stages = [("1  Data", "ERCOT prices + load,\nOpen-Meteo weather,\n2022-2025 (35,064 h)", "pandas"),
+              ("2  Inputs", "29 inputs, all known\nby 10:00 on D-1\n(leakage-checked)", "pandas"),
+              ("3  Forecasts", "naive, LASSO,\nLightGBM, XGBoost,\nLSTM, combinations",
+               "scikit-learn, LightGBM,\nXGBoost, PyTorch,\nstatsmodels"),
+              ("4  Decide", "MILP schedules a\n100 MW / 200 MWh\nbattery every day", "SciPy (HiGHS)"),
+              ("5  Settle", "profit at actual\n2025 prices,\n365 days", "pandas"),
+              ("6  Evaluate", "% of perfect\nforesight, tests,\nrobustness", "block bootstrap,\nDiebold-Mariano")]
+    fig, ax = plt.subplots(figsize=(11, 3.1), facecolor=SURFACE)
+    ax.set_xlim(0, len(stages) * 1.8)
+    ax.set_ylim(0.2, 3.55)
+    ax.axis("off")
+    for i, (head, body, tool) in enumerate(stages):
+        x = i * 1.8 + 0.1
+        key = i in (2, 3)
+        ax.add_patch(plt.Rectangle((x, 1.35), 1.5, 1.6, facecolor="#eef4ff" if key else "#f3f4f6",
+                                   edgecolor=COLOR["lgbm"] if key else NEUTRAL, linewidth=1.2))
+        ax.text(x + 0.09, 2.8, head, fontsize=10, fontweight="bold", color=INK, va="top")
+        ax.text(x + 0.09, 2.42, body, fontsize=8.2, color=INK, va="top", linespacing=1.35)
+        ax.text(x + 0.75, 1.2, tool, fontsize=7.6, color=INK2, va="top", ha="center", linespacing=1.3)
+        if i < len(stages) - 1:
+            ax.annotate("", xy=(x + 1.78, 2.15), xytext=(x + 1.53, 2.15),
+                        arrowprops=dict(arrowstyle="-|>", color=INK2, lw=1.2))
+    ax.text(0.1, 3.5, "Predict, decide, evaluate: the pipeline behind every number in this report",
+            fontsize=11, color=INK, va="top")
+    fig.tight_layout()
+    fig.savefig(os.path.join(root, "figures", "fig10_pipeline.png"), dpi=200, facecolor=SURFACE)
+    plt.close(fig)
 
 
 def main(root):
     os.makedirs(os.path.join(root, "figures"), exist_ok=True)
-    for f in (fig_timeseries, fig_distribution, fig_hockey, fig_capture, fig_error_vs_profit, fig_example, fig_monthly, fig_sensitivity):
+    for f in (fig_timeseries, fig_distribution, fig_hockey, fig_capture, fig_error_vs_profit, fig_example,
+              fig_monthly, fig_sensitivity, fig_bridge, fig_heatmap, fig_pipeline):
         f(root)
         print("done", f.__name__)
 

@@ -1,0 +1,64 @@
+       OLS: asinh(day-ahead price) on 26 standardized inputs, 2022-2024       
+==============================================================================
+Dep. Variable:            asinh_price   R-squared:                       0.745
+Model:                            OLS   Adj. R-squared:                  0.745
+Method:                 Least Squares   F-statistic:                     390.1
+Date:                Mon, 23 Nov 2026   Prob (F-statistic):               0.00
+Time:                        17:44:50   Log-Likelihood:                -14388.
+No. Observations:               26136   AIC:                         2.883e+04
+Df Residuals:                   26109   BIC:                         2.905e+04
+Df Model:                          26                                         
+Covariance Type:                  HAC                                         
+==========================================================================================
+                             coef    std err          z      P>|z|      [0.025      0.975]
+------------------------------------------------------------------------------------------
+const                      4.0634      0.009    475.973      0.000       4.047       4.080
+price_lag1d                0.2905      0.032      9.121      0.000       0.228       0.353
+price_lag2d                0.0387      0.029      1.338      0.181      -0.018       0.095
+price_lag7d                0.0961      0.026      3.756      0.000       0.046       0.146
+price_samehour_7d_mean     0.2319      0.040      5.762      0.000       0.153       0.311
+price_d1_mean              0.1750      0.051      3.410      0.001       0.074       0.276
+price_d1_max              -0.1585      0.125     -1.269      0.204      -0.403       0.086
+price_d1_min              -0.0506      0.024     -2.076      0.038      -0.098      -0.003
+price_d1_spread            0.0970      0.096      1.008      0.313      -0.092       0.286
+price_7d_std              -0.0737      0.017     -4.356      0.000      -0.107      -0.041
+load_lag2d                -0.0614      0.022     -2.739      0.006      -0.105      -0.017
+load_lag7d                -0.0584      0.021     -2.747      0.006      -0.100      -0.017
+load_d2_mean              -0.2205      0.067     -3.287      0.001      -0.352      -0.089
+load_d2_max                0.1923      0.070      2.741      0.006       0.055       0.330
+cooling_deg                0.2235      0.026      8.657      0.000       0.173       0.274
+heating_deg                0.1459      0.019      7.879      0.000       0.110       0.182
+temp_fc_daymax            -0.1774      0.058     -3.071      0.002      -0.291      -0.064
+temp_fc_daymin             0.1571      0.057      2.740      0.006       0.045       0.270
+wind_obs_lag2d             0.0195      0.008      2.517      0.012       0.004       0.035
+solar_obs_lag2d           -0.0520      0.009     -5.569      0.000      -0.070      -0.034
+solar_obs_d2_mean         -0.0324      0.017     -1.909      0.056      -0.066       0.001
+hour_sin                  -0.0679      0.009     -7.743      0.000      -0.085      -0.051
+hour_cos                  -0.0527      0.008     -6.368      0.000      -0.069      -0.036
+is_weekend                -0.0353      0.008     -4.153      0.000      -0.052      -0.019
+is_holiday                -0.0007      0.011     -0.062      0.950      -0.023       0.021
+doy_sin                   -0.0223      0.013     -1.706      0.088      -0.048       0.003
+doy_cos                   -0.0957      0.022     -4.315      0.000      -0.139      -0.052
+==============================================================================
+Omnibus:                     4327.949   Durbin-Watson:                   0.190
+Prob(Omnibus):                  0.000   Jarque-Bera (JB):            89193.182
+Skew:                           0.094   Prob(JB):                         0.00
+Kurtosis:                      12.048   Cond. No.                         58.2
+==============================================================================
+
+Notes:
+[1] Standard Errors are heteroscedasticity and autocorrelation robust (HAC) using 168 lags and without small sample correction
+Out-of-sample check on 2025: MAE 9.38 $/MWh (rows fit: 26,136; Newey-West standard errors, 168 hourly lags)
+
+R-squared within each year (in-sample): 2022 0.727, 2023 0.749, 2024 0.510; on 2025 (out of sample, asinh scale): 0.476
+Significant at 5%: 20 of 26; after Holm correction for 26 tests: 14
+
+Scenarios (HAC standard errors):
+                                     scenario  effect_asinh  std_err_hac  p_value  price_change_%  ci95_low_%  ci95_high_%
+               same hour yesterday 10% dearer        0.0333       0.0037   0.0000          3.3882      2.6506       4.1311
+           all recent price levels 10% higher        0.0871       0.0020   0.0000          9.0954      8.6662       9.5263
+         a warm day 1 C hotter (above 18.3 C)        0.0345       0.0039   0.0000          3.5070      2.7211       4.2989
+         a cool day 1 C colder (below 18.3 C)        0.0317       0.0041   0.0000          3.2205      2.3857       4.0620
+                       weekend day vs weekday       -0.0780       0.0188   0.0000         -7.5076    -10.8525      -4.0371
+              federal holiday vs ordinary day       -0.0041       0.0661   0.9503         -0.4107    -12.5104      13.3622
+1,000 MW more load two and seven days earlier       -0.0208       0.0026   0.0000         -2.0557     -2.5575      -1.5513

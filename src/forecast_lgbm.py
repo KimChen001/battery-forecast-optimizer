@@ -10,6 +10,7 @@ Writes results/forecast_lgbm.csv, results/shap_importance.csv, figures/shap_impo
 """
 
 import itertools
+import json
 import os
 import sys
 import time
@@ -69,11 +70,15 @@ def main(root):
         m = lgb.LGBMRegressor(num_leaves=leaves, min_child_samples=min_child, **base)
         m.fit(tr[FEATURES], tr["price_asinh"], eval_set=[(va[FEATURES], va["price_asinh"])],
               callbacks=[lgb.early_stopping(200, verbose=False)])
-        score = mae(va["price"], np.sinh(m.predict(va[FEATURES])))
+        val_pred = np.sinh(m.predict(va[FEATURES]))
+        score = mae(va["price"], val_pred)
         print(f"  leaves {leaves:2d}  min_child {min_child:3d}  trees {m.best_iteration_:4d}  val MAE {score:.2f}")
         if best is None or score < best[0]:
-            best = (score, leaves, min_child, m.best_iteration_)
-    score, leaves, min_child, n_iter = best
+            best = (score, leaves, min_child, m.best_iteration_, val_pred)
+    score, leaves, min_child, n_iter, val_pred = best
+    # 2024 forecasts of the chosen setting, trained on 2022-2023 only (for combine_forecasts.py)
+    pd.DataFrame({"date": va["date"], "he": va["he"], "pred": val_pred}).to_csv(
+        os.path.join(res_dir, "valpred_lgbm.csv"), index=False)
     print(f"best: leaves {leaves}, min_child {min_child}, {n_iter} trees, val MAE {score:.2f} "
           f"(tuning took {time.time() - t0:.0f}s)")
 
@@ -89,6 +94,8 @@ def main(root):
           f"test MAE {np.mean(np.abs(err)):.2f}  RMSE {np.sqrt(np.mean(err ** 2)):.2f}")
     pd.DataFrame({"date": te["date"], "he": te["he"], "pred": pred}).to_csv(
         os.path.join(res_dir, "forecast_lgbm.csv"), index=False)
+    with open(os.path.join(res_dir, "lgbm_params.json"), "w") as fh:  # reused by experiments.py
+        json.dump({"num_leaves": leaves, "min_child_samples": min_child, "n_estimators": n_final}, fh)
 
     # ---- SHAP (TreeSHAP built into LightGBM) on the 2025 test rows ----
     contrib = final.predict(te[FEATURES], pred_contrib=True)[:, :-1]
@@ -109,7 +116,7 @@ def main(root):
     ax.tick_params(colors=INK2, labelsize=9, length=0)
     ax.tick_params(axis="y", colors=INK)
     ax.set_xlabel("Mean |SHAP value| on 2025 forecasts (asinh price units)", color=INK2, fontsize=9)
-    ax.set_title("Yesterday's price and the heat forecast drive LightGBM's predictions",
+    ax.set_title("Recent prices and the temperature forecast drive LightGBM's predictions",
                  loc="left", color=INK, fontsize=11)
     fig.tight_layout()
     fig.savefig(os.path.join(fig_dir, "shap_importance.png"), dpi=200, facecolor=SURFACE)

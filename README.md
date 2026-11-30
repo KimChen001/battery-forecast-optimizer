@@ -1,7 +1,9 @@
 # Battery Storage Arbitrage in ERCOT — Group 6
 
-15.774 / 15.780 AI for Operations, Fall 2026 · Zhixin Kim Chen, Howard Chuang, Achille
+15.774 / 15.780 AI for Operations, Fall 2026 · Zhixin Chen, Howard Chuang, Achille
 Jacheet, Michelle Lin, Joshua Yang
+
+**Final deliverables:** [report (PDF)](Group6_Final_Report.pdf) · [report (Word)](Group6_Final_Report.docx) · [slides (PDF)](Group6_Final_Presentation_22slides.pdf) · [slides (PowerPoint)](Group6_Final_Presentation_22slides.pptx) · [plain-English explainer](Group6_Project_Explained.pdf). Release **v1.0** archives the version submitted with the report.
 
 We forecast next-day hourly day-ahead electricity prices at ERCOT's North hub (HB_NORTH),
 turn each forecast into a battery charge/discharge schedule with a mixed-integer linear
@@ -10,19 +12,28 @@ program (MILP), and settle the schedule at actual prices to measure realized pro
 
 ## Headline results (2025, 100 MW / 200 MWh battery)
 
-| Forecast + MILP | MAE ($/MWh) | 2025 profit | % of perfect foresight |
+| Forecast + decision | MAE ($/MWh) | 2025 profit | % of perfect foresight |
 | --- | --- | --- | --- |
-| Perfect foresight (upper bound) | – | $3.37M | 100% |
-| Ensemble (LightGBM + LSTM) | 8.85 | $3.07M | 90.9% |
-| LightGBM | 8.85 | $3.02M | 89.6% |
-| LASSO | 9.39 | $2.97M | 88.1% |
-| Naive | 12.18 | $2.74M | 81.2% |
-| Simple rule with *perfect* prices | – | $2.52M | 74.8% |
+| Perfect foresight + MILP (upper bound) | – | $3.37M | 100% |
+| Ensemble (LightGBM + LSTM) + MILP | 8.89 | $3.05M | 90.5% |
+| Average of the 4 ML models + MILP | 8.70 | $3.05M | 90.3% |
+| LightGBM + MILP | 9.02 | $2.97M | 88.1% |
+| LASSO + MILP | 9.37 | $2.97M | 88.0% |
+| Naive (same hour yesterday) + MILP | 11.61 | $2.76M | 82.0% |
+| Naive + rule of thumb (no optimizer) | 11.61 | $2.38M | 70.5% |
 
-Better forecasts earn significantly more, the optimization layer is worth more than a
-perfect forecast, and ranking the hours correctly matters more than a low average error.
-Full tables, statistical tests, sensitivity analysis, ablations and the HB_WEST robustness
-check are in **[RESULTS.md](RESULTS.md)**.
+Following the daily workflow (forecast first, then plan), replacing yesterday’s prices with our
+forecast adds $330k and planning with the optimizer adds another $344k: +$674k (+28%) over a
+simple rule-of-thumb benchmark that we defined ourselves (+$591k with LightGBM, the single model
+the 2024 tuning year would pick). In the other order the optimizer adds $385k and the forecast
+$290k; in every test the optimizer is worth at least as much as the forecast.
+Combining forecasts beats the best single model chosen on 2024, and ranking the hours
+correctly matters more than a low average error. Full tables, statistical tests, the model
+scorecard (R², sMAPE, rMAE, calibration), the OLS drivers table, the forecast combinations,
+sensitivity analysis (including a 50% starting charge and ERCOT's December 2025 RTC+B
+redesign), ablations and the HB_WEST robustness check are in **[RESULTS.md](RESULTS.md)**.
+The notebook **[ERCOT_Battery_Arbitrage.ipynb](ERCOT_Battery_Arbitrage.ipynb)** rebuilds and
+checks the main results step by step.
 
 ## Repository layout
 
@@ -39,11 +50,22 @@ src/
   forecast_lgbm.py      LightGBM + SHAP
   forecast_xgb.py       XGBoost (robustness check)
   forecast_lstm.py      LSTM + LightGBM/LSTM ensemble
+  combine_forecasts.py  combinations of the forecasts with weights learned on 2024 (OLS, LP, profit)
+  combination_robustness.py  same weights re-learned from forecasts whose settings were chosen on 2023
+  ols_drivers.py        explanatory OLS with Newey-West p-values: which inputs move the price
   battery.py            MILP (scipy HiGHS), simple rule, profit
   backtest.py           schedule every 2025 day from every forecast, settle at actual prices
   analysis.py           sensitivity table, Diebold-Mariano tests, bootstrap, error vs profit
-  figures.py            report figures 0-6
+  model_scorecard.py    each model's own R-squared, MAE, RMSE, sMAPE, rMAE, profit + regressions
+  summary_figure.py     draws regression tables as figures (R-squared, p-values highlighted)
+  figures.py            report figures 0-10 (pipeline, profit bridge, error heatmap, ...)
   experiments.py        feature ablation (figure 7), PCA regression, renewable forecasts
+  regret_analysis.py    regret by month, season and size of opportunity
+  dynamic_tests.py      rolling 48-hour plan and wear safety margins
+  review_checks.py      cycles, daily risk, December split, 2024 decomposition, wear matrix
+  ablation_check.py     input ablation on 2024 and 2025 with bootstrap ranges
+  pacf_analysis.py      autocorrelation (ACF/PACF) of hourly prices
+  report_figures.py, appendix_figures.py   every figure in the final report
 data/raw/               ERCOT zips and Open-Meteo CSVs (as downloaded)
 data/processed/         hourly table, feature table, QA and PCA summaries
 results/                forecasts, backtest summaries, test statistics (CSV)
@@ -80,9 +102,17 @@ except the LSTM, which can vary slightly across machines.
 Weather points: Dallas 32.78 N, 96.80 W (HB_NORTH); Midland 31.99 N, 102.08 W (HB_WEST);
 West Texas wind belt 32.47 N, 100.41 W (48 h wind/solar forecasts, 2024–2025 only).
 
-**Leakage rule.** Forecasts for day D are made on the morning of D-1. At that time we know
-day-ahead prices through D-1 (cleared on D-2), actual load and observed weather only
-through D-2, and weather forecasts issued 48 h ahead.
+**Leakage rule.** Forecasts for day D are made on the morning of D-1, before day-ahead bids
+for D close at 10:00. Every input must be available by then:
+
+| Input | Value used for day D | When it becomes available | Known before the bid? |
+| --- | --- | --- | --- |
+| Day-ahead prices | Through D-1 | D-1's prices clear on the afternoon of D-2 | Yes |
+| ERCOT load | Through D-2 | After each operating day; we skip D-1 entirely for a full day of margin | Yes |
+| Temperature forecast | Issued 48 h before each hour of D (GFS) | GFS runs every 6 h; a 48 h-ahead run for any hour of D is out by early D-1 | Yes |
+| Observed wind, solar, temperature | Same hour of D-2 | Once the hour has passed | Yes |
+| Gap filling for the temperature forecast | Observed temperature, same hour of D-2 | Once the hour has passed | Yes |
+| Calendar (hour, weekday, holiday, season) | Day D | Always | Yes |
 
 ## Features (`data/processed/features.csv`)
 
@@ -98,14 +128,15 @@ fit on `price_asinh`).
 | Observed weather (D-2) | `wind_obs_lag2d`, `solar_obs_lag2d`, `solar_obs_d2_mean` |
 | Calendar | `hour_sin`, `hour_cos`, `dow`, `is_weekend`, `is_holiday`, `month`, `doy_sin`, `doy_cos` |
 
-`temp_fc_filled` = 1 for the 523 hours where the forecast archive gap was filled from
-observed temperature. PCA and LASSO use the 27 continuous features (no raw `dow`, `month`).
+`temp_fc_filled` = 1 for the 523 hours where the forecast archive gap was filled with the
+observed temperature at the same hour two days earlier. PCA and LASSO use the 27 continuous features (no raw `dow`, `month`).
 
 ## Data quality (`data/processed/qa_report.txt`)
 
 - No missing or duplicate hours; daylight-saving days have 23 hours (4 days) or 25 hours (4 days).
-- The 48 h temperature forecast is missing for 2023-12-29 to 2024-01-19 and the last hours
-  of 2025; filled from observed temperature and flagged.
+- The 48 h temperature forecast is missing for 2023-12-29 to early 2024-01-20 and the last hours
+  of 2025; filled with the observed temperature at the same hour of D-2 (known at bid
+  time) and flagged.
 - Prices: median $26/MWh, max $4,200 (Aug 2023), 92 hours above $1,000, 6 negative hours.
-- Spikes dominate: the top 5% of days hold 47% of all daily max–min spread, mostly the
-  August 2023 heat wave, so results are reported with and without spike days.
+- Spikes dominate: the top 5% of days hold 47% of all daily max–min spread; the largest
+  cluster is the August 2023 heat wave (24 of those 74 days), so results are reported with and without spike days.
