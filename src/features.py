@@ -63,7 +63,9 @@ def main(root, hub="HB_NORTH", weather="dallas", raw=None):
     SOLAR = to_day_matrix(hourly, "solar_obs").interpolate(axis=1, limit_direction="both")
 
     temp_filled = T_fc.isna()
-    T_fc = T_fc.fillna(T_obs)  # 2023-12-29..2024-01-19 archive gap, flagged below
+    # Archive gaps (2023-12-29..2024-01-19 and the last hours of 2025) are filled with the
+    # observed temperature at the same hour two days earlier, which is known at bid time.
+    T_fc = T_fc.fillna(T_obs.shift(2))
 
     days = P.index
     # ---- price history (all known on the morning of D-1) ----
