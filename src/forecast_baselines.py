@@ -1,7 +1,9 @@
 """Naive and LASSO price forecasts for the 2025 test year.
 
-Naive: the standard electricity-price benchmark - same hour last week on Mondays,
-Saturdays and Sundays, same hour yesterday on Tuesday to Friday.
+Naive (persistence): every hour of day D is forecast as the same hour of day D-1, whose
+day-ahead price is already known when bids are due. In ERCOT this beats the weekly
+variant common in the literature (last week on Mondays and weekends) on every weekday,
+because weather-driven conditions persist from one day to the next.
 
 LASSO: linear regression with an L1 penalty on the 27 standardized features (price
 features on the asinh scale), predicting asinh(price). The penalty is tuned on 2024
@@ -43,24 +45,30 @@ def main(root):
     tr, va, te = (df[df["split"] == s] for s in ("train", "val", "test"))
 
     # ---- naive ----
-    use_week = df["dow"].isin([0, 5, 6])
-    df["naive"] = np.where(use_week, df["price_lag7d"], df["price_lag1d"])
+    df["naive"] = df["price_lag1d"]
     for name, part in (("val", va), ("test", te)):
         mae, rmse = errors(part["price"], df.loc[part.index, "naive"])
         print(f"naive  {name}: MAE {mae:6.2f}  RMSE {rmse:7.2f}")
     df.loc[te.index, ["date", "he", "naive"]].rename(columns={"naive": "pred"}).to_csv(
         os.path.join(out_dir, "forecast_naive.csv"), index=False)
+    # 2024 forecasts, used only by combine_forecasts.py to learn combination weights
+    df.loc[va.index, ["date", "he", "naive"]].rename(columns={"naive": "pred"}).to_csv(
+        os.path.join(out_dir, "valpred_naive.csv"), index=False)
 
     # ---- LASSO: tune alpha on 2024 ----
     best = None
     for alpha in np.logspace(-4, -0.5, 15):
         m = make_pipeline(StandardScaler(), Lasso(alpha=alpha, max_iter=20000))
         m.fit(design(tr), tr["price_asinh"])
-        mae, _ = errors(va["price"], np.sinh(m.predict(design(va))))
+        val_pred = np.sinh(m.predict(design(va)))
+        mae, _ = errors(va["price"], val_pred)
         if best is None or mae < best[1]:
-            best = (alpha, mae)
+            best = (alpha, mae, val_pred)
     alpha = best[0]
     print(f"LASSO best alpha {alpha:.5f} (val MAE {best[1]:.2f})")
+    # 2024 forecasts of the chosen setting, trained on 2022-2023 only
+    pd.DataFrame({"date": va["date"], "he": va["he"], "pred": best[2]}).to_csv(
+        os.path.join(out_dir, "valpred_lasso.csv"), index=False)
 
     trva = pd.concat([tr, va])
     m = make_pipeline(StandardScaler(), Lasso(alpha=alpha, max_iter=20000))

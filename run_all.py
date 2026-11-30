@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SENSITIVITY = [["--e-max", "100", "--tag", "dur1h"], ["--e-max", "400", "--tag", "dur4h"],
                ["--rte", "0.85", "--tag", "rte85"], ["--rte", "0.95", "--tag", "rte95"],
                ["--kappa", "0", "--tag", "kappa0"], ["--kappa", "10", "--tag", "kappa10"],
-               ["--kappa", "20", "--tag", "kappa20"]]
+               ["--kappa", "20", "--tag", "kappa20"], ["--s0-frac", "0.5", "--tag", "soc50"]]
 WEST = "robustness_hb_west"
 
 
@@ -44,10 +44,14 @@ def main():
     run("forecast_lgbm.py", ".")
     run("forecast_xgb.py", ".")
     run("forecast_lstm.py", ".")
+    run("combine_forecasts.py", ".")
+    run("combination_robustness.py", ".")
+    run("ols_drivers.py", ".")
     run("backtest.py", ".")
     for s in SENSITIVITY:
         run("backtest.py", ".", "--milp-only", *s)
     run("analysis.py", ".")
+    run("model_scorecard.py", ".")
     run("figures.py", ".")
     run("experiments.py", ".")
 

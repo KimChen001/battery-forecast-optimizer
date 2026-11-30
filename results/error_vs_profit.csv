@@ -1,6 +1,8 @@
 level,metric,rank_corr_with_regret_%
-day (all models pooled),daily MAE,0.2795630289580725
-day (all models pooled),daily Spearman (hour ranking),-0.6805698693895008
-day (all models pooled),peak + trough hits,-0.521227100839285
-model (6 forecasts),MAE vs capture %,-0.942857142857143
+day (all models pooled),daily MAE,0.29013433772350894
+day (all models pooled),daily Spearman (hour ranking),-0.6737844359593703
+day (all models pooled),peak + trough hits,-0.5498662506102108
+model (6 forecasts),MAE vs capture %,-0.8285714285714287
 model (6 forecasts),Spearman vs capture %,0.8857142857142858
+day (all models pooled),daily MAPE (hours >= $10),0.4102149393334906
+day (all models pooled),daily wMAPE (error / that day's price),0.37264555749337486

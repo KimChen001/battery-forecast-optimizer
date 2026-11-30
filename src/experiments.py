@@ -15,6 +15,7 @@ Writes results/experiment_ablation.csv, experiment_pcr.csv, experiment_renewable
 experiment_no_validation.csv and figures/fig7_ablation.png
 """
 
+import json
 import os
 import sys
 import warnings
@@ -50,9 +51,14 @@ GROUPS = {
     "observed weather": FEATURES[18:21],
     "calendar": FEATURES[21:29],
 }
-LGB_PARAMS = dict(num_leaves=63, min_child_samples=100, n_estimators=486, learning_rate=0.03,
-                  subsample=0.8, subsample_freq=1, colsample_bytree=0.8, verbose=-1,
-                  random_state=0)  # the setting tuned in forecast_lgbm.py
+LGB_BASE = dict(learning_rate=0.03, subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
+                verbose=-1, random_state=0)
+LGB_PARAMS = None  # set in main() from results/lgbm_params.json, written by forecast_lgbm.py
+
+
+def load_lgb_params(root):
+    with open(os.path.join(root, "results", "lgbm_params.json")) as fh:
+        return {**LGB_BASE, **json.load(fh)}
 SURFACE, INK, INK2, GRID, BLUE = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df", "#2a78d6"
 
 
@@ -165,7 +171,8 @@ def no_validation(root, df, ev):
     for plan, setting, params in (
             ("A: no validation", "library defaults (31 leaves, 100 trees)",
              dict(verbose=-1, random_state=0)),
-            ("B: tuned on 2024", "63 leaves, 486 trees", LGB_PARAMS)):
+            ("B: tuned on 2024",
+             f"{LGB_PARAMS['num_leaves']} leaves, {LGB_PARAMS['n_estimators']} trees", LGB_PARAMS)):
         m = lgb.LGBMRegressor(**params).fit(trva[FEATURES], trva["price_asinh"])
         add("LightGBM", plan, setting, np.sinh(m.predict(te[FEATURES])))
 
@@ -218,10 +225,11 @@ def plot_ablation(abl, root):
     ax.tick_params(colors=INK2, labelsize=9, length=0)
     ax.set_xlabel("2025 profit as % of perfect foresight (LightGBM + MILP); "
                   "change vs. all features in brackets", color=INK2, fontsize=8.5)
-    ax.set_title("Recent prices carry most of the value; calendar and temperature add the rest\n",
+    ax.set_title("Recent prices carry most of the value; the calendar adds the rest\n",
                  loc="left", color=INK, fontsize=11)
-    ax.text(0, 1.02, "Dropping load or observed weather changes profit by under 1 point "
-            "(within noise)", transform=ax.transAxes, color=INK2, fontsize=9, va="bottom")
+    ax.text(0, 1.02, "Dropping load, observed weather or the temperature forecast moves "
+            "profit by under 2 points", transform=ax.transAxes, color=INK2, fontsize=9,
+            va="bottom")
     fig.tight_layout()
     fig.savefig(os.path.join(root, "figures", "fig7_ablation.png"), dpi=200, facecolor=SURFACE)
     plt.close(fig)
@@ -229,6 +237,8 @@ def plot_ablation(abl, root):
 
 def main(root):
     df = pd.read_csv(os.path.join(root, "data", "processed", "features.csv"))
+    global LGB_PARAMS
+    LGB_PARAMS = load_lgb_params(root)
     ev = Evaluator(root)
     res = os.path.join(root, "results")
     print("1) Feature-group ablation")
