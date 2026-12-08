@@ -6,7 +6,7 @@
 <title>Can you beat the optimizer? · Presenter screen</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="stage.css">
 </head>
 <body>
@@ -16,6 +16,7 @@
     <button data-tab="join" class="on"><kbd>1</kbd>Scan to play</button>
     <button data-tab="reveal"><kbd>2</kbd>The race</button>
     <button data-tab="any"><kbd>3</kbd>Any day of 2025</button>
+    <button data-tab="board"><kbd>4</kbd>Class board</button>
   </nav>
 </header>
 
@@ -89,6 +90,29 @@
       <div class="insight" id="insight"></div>
     </div>
   </div>
+</section>
+
+<section class="tab" id="t-board" hidden>
+  <div class="bd-top">
+    <div><div class="mono volt">Class board · first try counts</div><div class="bd-title" id="bd-title"></div></div>
+    <div class="chips" id="bd-days"></div>
+  </div>
+  <div class="bd-main">
+    <div class="card bd-card">
+      <div class="bd-head mono"><span>Rank</span><span>Player</span><span></span><span class="r">Profit</span></div>
+      <ol class="bd-list" id="bd-list"></ol>
+      <div class="bd-empty" id="bd-empty" hidden></div>
+    </div>
+    <div class="bd-side">
+      <div class="card bd-stats">
+        <div class="bd-stat"><b id="bd-n">0</b><span>players so far</span></div>
+        <div class="bd-stat gold"><b id="bd-opt">0</b><span>beat the optimizer's <em id="bd-optv"></em></span></div>
+        <div class="bd-stat"><b id="bd-rule">0</b><span>beat the rule of thumb's <em id="bd-rulev"></em></span></div>
+      </div>
+      <div class="card bd-join"><div class="bd-qr"><img src="qr.svg" alt="QR code that opens the game"></div><div><b>Still time to play</b><span>Scan, pick a name, place your orders.</span></div></div>
+    </div>
+  </div>
+  <div class="bd-foot"><span class="hint" id="bd-hint"></span><button class="next ghost" id="bd-reset">Reset board</button></div>
 </section>
 
 <script src="config.js"></script>

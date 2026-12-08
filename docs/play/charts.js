@@ -1,9 +1,10 @@
 // Small SVG chart for 24 hourly prices: forecast (dashed), actual (solid), optional plan strip.
 (function (root) {
   const NS = "http://www.w3.org/2000/svg";
-  const COLORS = { actual: "#f2f5f6", forecast: "#8c97a1", charge: "#1aa7dd", sell: "#ee7430",
-    chargeSoft: "rgba(26,167,221,.22)", sellSoft: "rgba(238,116,48,.24)", grid: "rgba(255,255,255,.07)",
-    zero: "rgba(255,255,255,.22)", axis: "#6a757e", dot: "#0c1013", cross: "rgba(255,255,255,.35)" };
+  const COLORS = { actual: "#ece8f4", forecast: "#c8bfdc", charge: "#6f86f2", sell: "#f2561d",
+    chargeSoft: "rgba(111,134,242,.2)", sellSoft: "rgba(242,86,29,.2)", grid: "rgba(255,255,255,.06)",
+    zero: "rgba(255,255,255,.2)", axis: "rgba(236,232,244,.42)", dot: "#0d0b16", cross: "rgba(255,255,255,.35)",
+    now: "#e2c48a", bg: "#08060c" };
 
   function el(tag, attrs, parent) {
     const n = document.createElementNS(NS, tag);
@@ -72,8 +73,8 @@
     if (o.actual && upto >= 0) {
       line(o.actual.slice(0, upto + 1), COLORS.actual, "", o.actualWidth || 2.25);
       if (o.upto !== undefined) {
-        el("line", { x1: x(upto), x2: x(upto), y1: m.t, y2: m.t + plotH, stroke: "#d4ff3a", "stroke-width": 1.5, "stroke-dasharray": "2 3", opacity: 0.8 }, svg);
-        el("circle", { cx: x(upto), cy: y(o.actual[upto]), r: fs * 0.45, fill: "#d4ff3a", stroke: "#06080a", "stroke-width": 2 }, svg);
+        el("line", { x1: x(upto), x2: x(upto), y1: m.t, y2: m.t + plotH, stroke: COLORS.now, "stroke-width": 1.5, "stroke-dasharray": "2 3", opacity: 0.8 }, svg);
+        el("circle", { cx: x(upto), cy: y(o.actual[upto]), r: fs * 0.45, fill: COLORS.now, stroke: COLORS.bg, "stroke-width": 2 }, svg);
       }
     }
 

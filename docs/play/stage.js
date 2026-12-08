@@ -8,20 +8,24 @@
     fc_opt: "Our forecast + optimizer",
     ceiling: "Perfect hindsight",
   };
-  const LANE_COLOR = { baseline: "#5b6670", fc_rule: "#a4aeb6", fc_opt: "#d4ff3a", ceiling: "#f2f5f6" };
+  const LANE_COLOR = { baseline: "#5a5566", fc_rule: "#a29db0", fc_opt: "#bf9540", ceiling: "#ece8f4" };
   const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const k$ = x => (x < 0 ? "−" : "") + "$" + Math.round(Math.abs(x) / 1000) + "k";
   let tab = "join";
+  // ?demo=1 fills the class board with made-up players, to rehearse without phones
+  const DEMO = new URLSearchParams(location.search).has("demo");
+  const BOARD = !!API || DEMO;
 
   // ---------------- tabs and keys ----------------
   function setTab(t) {
     tab = t;
     document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
-    ["join", "reveal", "any"].forEach(x => ($("t-" + x).hidden = x !== t));
+    ["join", "reveal", "any", "board"].forEach(x => ($("t-" + x).hidden = x !== t));
     if (t === "reveal") renderStep();
     if (t === "any") renderAny();
+    if (t === "board") renderBoard(true);
   }
   document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
   document.addEventListener("keydown", e => {
@@ -30,6 +34,7 @@
     if (e.key === "1") setTab("join");
     else if (e.key === "2") setTab("reveal");
     else if (e.key === "3") setTab("any");
+    else if (e.key === "4") setTab("board");
     else if (tab === "join" && fwd) { step = 0; setTab("reveal"); }
     else if (tab === "reveal" && fwd) next();
     else if (tab === "reveal" && back) prev();
@@ -87,7 +92,7 @@
     const box = $("rv-chart");
     Charts.priceChart(box, {
       forecast: g.forecast, actual: g.actual, upto, actualWidth: 3,
-      plan: withPlan ? g.plans.fc_opt : undefined, planLabel: "Ours",
+      plan: withPlan ? g.plans.fc_opt : undefined, planLabel: "Optimizer",
       height: chartHeight(box, withPlan), fontSize: rem() * 0.85,
       yFix: [Math.min(0, ...g.actual, ...g.forecast), Math.max(...g.actual, ...g.forecast) * 1.08],
     });
@@ -211,11 +216,11 @@
         <div class="row"><b>${Core.money(P.fc_opt)}</b><span>Our forecast + optimizer, out of ${Core.money(P.ceiling)} possible</span></div>
       </div>`;
     } else if (s === "room") {
-      side.innerHTML = API ? `<div class="hero"><div class="mono" style="color:var(--ink3)">The room vs. the optimizer</div><div id="room-box"></div></div>`
+      side.innerHTML = BOARD ? `<div class="hero"><div class="mono" style="color:var(--ink3)">The room vs. the optimizer</div><div id="room-box"></div></div>`
         : `<div class="hero"><div class="mono" style="color:var(--ink3)">Your turn</div>
            <div class="hands">Hands up if your phone shows more than <b>${Core.money(P.fc_opt)}</b>.</div>
            <div class="lbl">The optimizer used the same forecast you saw. It plans every day of the year like this, in under a second.</div></div>`;
-      if (API) renderRoom(g);
+      if (BOARD) renderRoom(g);
     } else if (s === "year") {
       const Yr = META.year;
       side.innerHTML = `<div class="mono" style="color:var(--ink3)">All 365 days of 2025, one battery</div><div class="yr">${["baseline", "fc_rule", "fc_opt", "ceiling"].map(key =>
@@ -228,7 +233,7 @@
   function renderRoom(g) {
     const box = $("room-box");
     if (!box) return;
-    const P = g.profits, rows = room.filter(r => r.day === g.date);
+    const P = g.profits, rows = firstTries(g.date);
     if (!rows.length) { box.innerHTML = `<div class="room-stats">Waiting for results from phones…</div>`; return; }
     const vals = [...rows.map(r => r.profit), P.baseline, P.ceiling];
     const lo = Math.min(0, ...vals), hi = Math.max(...vals), pos = v => ((v - lo) / (hi - lo)) * 100;
@@ -239,18 +244,127 @@
       `<div class="room-stats"><b>${beatRule}</b> beat the rule of thumb · top: ${top.map(r => `${esc(r.name || "Anonymous")} <b>${Core.money(r.profit)}</b>`).join(" · ")}</div>`;
   }
 
-  async function pollRoom() {
-    if (!API) return;
-    try {
-      const r = await fetch(API + "?t=" + Date.now());
-      const j = await r.json();
-      room = (j.rows || []).map(x => ({ day: String(x.day), name: String(x.name || ""), profit: Number(x.profit) || 0 }));
-      $("room-count").hidden = false;
-      $("room-count").textContent = `${room.length} player${room.length === 1 ? "" : "s"} in so far`;
-      if (tab === "reveal" && STEPS[step] === "room") renderRoom(GAME[day]);
-    } catch (e) { /* keep the last data */ }
+  // ---------------- class board ----------------
+  // Phones send every finished day; the board keeps each phone's first try since the last reset.
+  const SINCE_KEY = "bfo_board_since";
+  let since = 0;
+  try { since = +localStorage.getItem(SINCE_KEY) || 0; } catch (e) { /* no storage: show everything */ }
+
+  function firstTries(date) {
+    const seen = new Set(), out = [];
+    room.filter(r => r.day === date && r.ts >= since).sort((a, b) => a.ts - b.ts).forEach(r => {
+      const key = r.pid || "n" + r.name + r.ts;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(r);
+    });
+    return out;
   }
-  if (API) { pollRoom(); setInterval(pollRoom, 3000); }
+
+  function refreshRoom() {
+    const players = new Set(room.filter(r => r.ts >= since).map(r => r.pid || r.name + r.ts)).size;
+    $("room-count").hidden = false;
+    $("room-count").textContent = `${players} player${players === 1 ? "" : "s"} in so far`;
+    if (tab === "reveal" && STEPS[step] === "room") renderRoom(GAME[day]);
+    if (tab === "board") renderBoard(false);
+  }
+
+  async function pollRoom() {
+    try {
+      const r = await fetch(API + "?since=" + since + "&t=" + Date.now());
+      const j = await r.json();
+      room = (j.rows || []).map(x => ({ ts: Number(x.ts) || 0, pid: String(x.pid || ""), day: String(x.day), name: String(x.name || ""),
+        profit: Number(x.profit) || 0, attempt: Number(x.attempt) || 1 }));
+      $("bd-hint").textContent = "Live · updates every 3 seconds · ties go to whoever finished first";
+      refreshRoom();
+    } catch (e) {
+      $("bd-hint").textContent = "Can't reach the class board right now · showing the last results";
+    }
+  }
+  if (API && !DEMO) { pollRoom(); setInterval(pollRoom, 3000); }
+  if (DEMO) {
+    const names = ["Peak Hunter", "Mia", "Grid Ghost", "Leo", "Sunny", "Watts Up", "Ana", "Volt Vibes", "Kai", "Night Owl",
+      "Ravi", "Jo", "Battery Brain", "Noor", "Theo", "Lena", "Max", "Priya"];
+    let n = 0;
+    setInterval(() => {
+      if (n >= names.length) return;
+      const g = GAME[0], P = g.profits, u = Math.random();
+      const v = u < 0.12 ? P.fc_opt * (1.02 + Math.random() * 0.12) : u < 0.3 ? -Math.random() * 3000 : P.fc_rule * (0.3 + Math.random() * 1.6);
+      room.push({ ts: Date.now(), pid: "demo" + n, day: g.date, name: names[n], profit: Math.round(v), attempt: 1 });
+      n++;
+      refreshRoom();
+    }, 1400);
+    $("bd-hint").textContent = "Demo data · remove ?demo=1 from the address for the real class";
+  }
+
+  let bdDay = 0;
+  GAME.forEach((g, i) => {
+    const b = document.createElement("button");
+    b.textContent = g.title;
+    b.addEventListener("click", () => { bdDay = i; renderBoard(true); });
+    $("bd-days").appendChild(b);
+  });
+  $("bd-reset").addEventListener("click", () => {
+    if (!confirm("Start a fresh class board? Results so far stay in the sheet but leave the board.")) return;
+    since = Date.now();
+    try { localStorage.setItem(SINCE_KEY, String(since)); } catch (e) { /* this session only */ }
+    renderBoard(true);
+    refreshRoom();
+  });
+
+  function renderBoard(fresh) {
+    const g = GAME[bdDay], P = g.profits, list = $("bd-list"), empty = $("bd-empty");
+    $("bd-days").querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", i === bdDay));
+    $("bd-title").innerHTML = `${new Date(g.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · <em>${esc(g.title)}</em>`;
+    const rows = firstTries(g.date);
+    $("bd-n").textContent = rows.length;
+    $("bd-opt").textContent = rows.filter(r => r.profit > P.fc_opt).length;
+    $("bd-rule").textContent = rows.filter(r => r.profit > P.fc_rule).length;
+    $("bd-optv").textContent = Core.money(P.fc_opt);
+    $("bd-rulev").textContent = Core.money(P.fc_rule);
+    if (!BOARD) $("bd-hint").textContent = "The class board is off: put the Apps Script web-app URL in config.js, or add ?demo=1 to rehearse";
+    if (!rows.length) {
+      list.innerHTML = "";
+      list.hidden = true;
+      empty.hidden = false;
+      empty.innerHTML = BOARD ? "<b>Waiting for the first results</b><span>Scan the code, place your orders, watch the day play out.</span>"
+        : "<b>Class board is off</b><span>Each phone still shows its own result.</span>";
+      return;
+    }
+    list.hidden = false;
+    empty.hidden = true;
+
+    // everyone's first try, with the optimizer ranked among them
+    const all = rows.map(r => ({ k: r.pid || r.name + r.ts, name: r.name || "Anonymous", v: r.profit, ts: r.ts }));
+    all.push({ k: "_opt", name: "Optimizer", v: P.fc_opt, ts: -1, opt: true });
+    all.sort((a, b) => b.v - a.v || a.ts - b.ts);
+    all.forEach((e, i) => { e.rank = i + 1; });
+    const rowH = rem() * 3.15 + 1, fit = Math.max(4, Math.floor((list.clientHeight || rowH * 9) / rowH));
+    let shown = all.slice(0, fit);
+    const opt = all.find(e => e.opt);
+    if (!shown.includes(opt)) shown = all.slice(0, fit - 2).concat([{ gap: true }, opt]);
+
+    const vals = all.map(e => e.v), lo = Math.min(0, ...vals), hi = Math.max(P.fc_opt, ...vals) * 1.04;
+    const pos = v => ((v - lo) / (hi - lo)) * 100;
+    const before = {};
+    list.querySelectorAll(".bd-row").forEach(n => { before[n.dataset.k] = n.getBoundingClientRect().top; });
+    list.innerHTML = shown.map(e => e.gap ? `<li class="bd-gap">···</li>` :
+      `<li class="bd-row${e.opt ? " optr" : ""}${e.rank === 1 ? " top1" : ""}${!e.opt && e.v > P.fc_opt ? " won" : ""}" data-k="${esc(e.k)}">` +
+      `<span class="rk">${e.rank}</span><span class="nm">${esc(e.name)}</span>` +
+      `<span class="bar"><span class="zero" style="left:${pos(0)}%"></span><i style="left:${pos(Math.min(0, e.v))}%;width:${Math.max(0.6, pos(Math.max(0, e.v)) - pos(Math.min(0, e.v)))}%"></i>` +
+      `<span class="opt" style="left:${pos(P.fc_opt)}%"></span></span>` +
+      `<span class="v${e.v < -0.5 ? " neg" : ""}">${Core.money(e.v)}</span></li>`).join("");
+    // slide rows from where they were, and flash newcomers
+    list.querySelectorAll(".bd-row").forEach(n => {
+      const was = before[n.dataset.k];
+      if (was === undefined) { if (!fresh) n.classList.add("fresh"); return; }
+      const dy = was - n.getBoundingClientRect().top;
+      if (Math.abs(dy) < 1) return;
+      n.style.transition = "none";
+      n.style.transform = `translateY(${dy}px)`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { n.style.transition = "transform .7s cubic-bezier(.2,.8,.2,1)"; n.style.transform = ""; }));
+    });
+  }
 
   // ---------------- any day ----------------
   const PICKS = [["2025-02-20", "Cold snap"], ["2025-03-21", "Solar noon"], ["2025-07-30", "Summer peak"], ["2025-12-15", "Two peaks"]];

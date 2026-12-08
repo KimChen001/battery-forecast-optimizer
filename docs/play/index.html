@@ -3,67 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#06080a">
+<meta name="theme-color" content="#08060c">
 <title>Can you beat the optimizer?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="play.css">
 </head>
 <body>
 
 <!-- 1. intro -->
 <section class="screen intro on" id="s-intro">
-  <div class="topbar"><span class="live-dot"></span><span class="mono">Live · ERCOT day-ahead auction</span><span class="sp"></span><span class="mono dim">Group 6</span></div>
-  <h1>Can you beat<br>the <span class="volt">optimizer</span>?</h1>
+  <div class="topbar">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="16.5" height="10" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="20" y="10.2" width="1.8" height="3.6" rx=".9" fill="currentColor"/><path d="M11.6 8.6 7.9 12.6h3.2l-1 2.8 3.7-4h-3.2z" fill="currentColor"/></svg></span>
+    <span class="mono">ERCOT · day-ahead auction</span><span class="sp"></span><span class="pill-s">Group 6</span>
+  </div>
+  <h1 class="display">Can you beat<br>the <em>optimizer</em>?</h1>
   <p class="lede" id="intro-lede"></p>
-  <div class="example" aria-label="A worked example">
-    <div class="ex-t"><span class="mono volt">Example</span><span class="mono dim">from tomorrow's forecast</span></div>
-    <div class="row buy ex"><span class="hr" id="ex-h1"></span><span class="px"><b id="ex-p1"></b><span class="money c" id="ex-m1"></span></span>
-      <span class="act one"><span class="ob buy on tap">Buy</span></span><span class="soc"><i id="ex-s1"></i></span></div>
-    <div class="ex-mid mono" id="ex-wait"></div>
-    <div class="row sell ex"><span class="hr" id="ex-h2"></span><span class="px"><b id="ex-p2"></b><span class="money s" id="ex-m2"></span></span>
-      <span class="act one"><span class="ob sell on">Sell</span></span><span class="soc"><i style="height:0"></i></span></div>
-    <div class="ex-sum"><span>Profit after losses and wear</span><b id="ex-profit"></b></div>
-  </div>
-  <div class="rules">
-    <div class="rule"><span class="k mono">01</span><div>Tomorrow's power is sold <b>hour by hour</b> at auction. You see <b>our forecast</b> of every hour's price.</div></div>
-    <div class="rule"><span class="k mono">02</span><div><span class="chip c"></span><b>Buy</b> power in an hour: you pay, and your battery charges. <span class="chip s"></span><b>Sell</b> it in a later hour: you get paid. The battery holds about two hours of buying.</div></div>
-    <div class="rule"><span class="k mono">03</span><div>You don't set the price. Like any small battery, you take the auction's price: <b>tomorrow's real prices</b>, not the forecast. <b>The optimizer</b> plays the same day with the same forecast.</div></div>
-  </div>
-  <label class="nick" id="nick-wrap" hidden><span class="mono dim">Name on the class board (optional)</span>
+  <figure class="hero" aria-label="A worked example">
+    <div class="hero-t"><span class="mono">One trade, from tomorrow's forecast</span></div>
+    <div class="hero-sky" id="hero-sky"></div>
+    <div class="hero-legs">
+      <div class="leg"><span class="mono"><i class="sw buy"></i>Buy at <span id="ex-h1"></span></span><b id="ex-p1"></b></div>
+      <span class="leg-arrow" aria-hidden="true">→</span>
+      <div class="leg r"><span class="mono"><i class="sw sell"></i>Sell at <span id="ex-h2"></span></span><b id="ex-p2"></b></div>
+    </div>
+    <figcaption class="hero-cap" id="hero-cap"></figcaption>
+  </figure>
+  <ol class="rules">
+    <li><span class="k">01</span><div class="rt">
+      <b class="rh">See tomorrow, hour by hour</b>
+      <p>Power is sold at auction one hour at a time. You see <b>our forecast</b> of every hour's price.</p></div></li>
+    <li><span class="k">02</span><div class="rt">
+      <b class="rh">Place your orders</b>
+      <p class="rl"><span class="tagp buy">Buy</span><span>Pay to charge your battery in a cheap hour.</span></p>
+      <p class="rl"><span class="tagp sell">Sell</span><span>Get paid for that power in a later, pricier hour.</span></p>
+      <p class="rs">The battery holds about two hours of buying.</p></div></li>
+    <li><span class="k">03</span><div class="rt">
+      <b class="rh">Settle at real prices</b>
+      <p>Orders are paid at <b>tomorrow's real prices</b>, not the forecast.</p>
+      <p class="rl"><span class="tagp opt">Optimizer</span><span>Plays the same day with the same forecast.</span></p></div></li>
+  </ol>
+  <label class="nick" id="nick-wrap" hidden><span class="mono">Name on the class board (optional)</span>
     <input id="nick" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="e.g. Peak Hunter"></label>
-  <button class="btn primary" id="start">Enter the auction <span class="arrow">→</span></button>
+  <button class="cta" id="start">Enter the auction</button>
   <p class="fine" id="fine">Real ERCOT North hub prices, 2025 · take your time</p>
 </section>
 
 <!-- 2. orders -->
 <section class="screen bid" id="s-bid">
-  <div class="bid-top">
+  <header class="bid-top">
     <div class="bid-head">
       <div>
-        <div class="mono volt" id="bid-round"></div>
-        <div class="bid-day" id="bid-day"></div>
+        <div class="eyebrow" id="bid-round"></div>
+        <h2 class="bid-day" id="bid-day"></h2>
       </div>
       <div class="timer" id="timer">
-        <svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="27" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="4"/>
-          <circle id="timer-arc" cx="31" cy="31" r="27" fill="none" stroke="#d4ff3a" stroke-width="4" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="0"/></svg>
+        <svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="27" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="3"/>
+          <circle id="timer-arc" cx="31" cy="31" r="27" fill="none" stroke="#ece8f4" stroke-width="3" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="0"/></svg>
         <div class="tt"><b id="timer-t">60</b><span>SEC</span></div>
       </div>
     </div>
-    <div class="summary">
-      <div class="sum-top">
-        <div><span class="k mono">Your projected profit</span><b class="v" id="sum-profit">$0</b><span class="s">if our forecast is right</span></div>
-        <div class="r"><span class="k mono">Target</span><b class="v sm" id="sum-target"></b><span class="s">a strong plan projects</span></div>
-      </div>
-      <div class="tg"><div class="tg-track"><i id="tg-bar"></i></div><span class="mono" id="tg-pct"></span></div>
-    </div>
-    <div class="cols mono"><span>Hour</span><span>Forecast price</span><span class="ca">Your order</span><span class="cb">Battery</span></div>
+    <div class="sky" id="sky" role="button" tabindex="0" aria-label="Tomorrow's forecast at a glance. Tap an hour to jump to it."></div>
+    <div class="cols"><span>Hour</span><span>Forecast price</span><span class="ca">Your order</span><span class="cb" aria-label="Battery"></span></div>
+  </header>
+  <div class="tools" id="tools">
+    <button class="chip" data-tool="lo">Cheapest 3 hours</button>
+    <button class="chip" data-tool="hi">Priciest 3 hours</button>
+    <button class="chip" data-tool="clear">Clear all</button>
   </div>
   <ol class="orders" id="orders" aria-label="Tomorrow's 24 hours"></ol>
-  <div class="bid-foot">
+  <div class="dock">
+    <div class="dock-top">
+      <div class="dock-v">
+        <span class="k">Projected profit</span>
+        <b class="v" id="sum-profit">$0</b>
+        <span class="s">if the forecast is right · target <b id="sum-target"></b></span>
+      </div>
+      <button class="cta sm" id="submit" disabled>Place orders</button>
+    </div>
+    <div class="meter" id="meter"><div class="m-track"><i id="tg-bar"></i><span class="m-tick"></span><span class="m-dot" id="tg-dot"></span></div><span id="tg-pct"></span></div>
     <div class="hint" id="hint" aria-live="polite"></div>
-    <button class="btn primary" id="submit" disabled>Place orders <span class="arrow">→</span></button>
   </div>
 </section>
 
@@ -71,58 +91,60 @@
 <div class="closing" id="closing" aria-live="polite">
   <div class="boom"></div>
   <svg class="gavel" viewBox="0 0 120 120" aria-hidden="true">
-    <rect x="26" y="20" width="56" height="26" rx="6" transform="rotate(-35 54 33)" fill="#d4ff3a"/>
-    <rect x="50" y="40" width="10" height="62" rx="5" transform="rotate(-35 55 71)" fill="#a4aeb6"/>
-    <rect x="18" y="100" width="70" height="10" rx="5" fill="#3a454d"/>
+    <rect x="26" y="20" width="56" height="26" rx="8" transform="rotate(-35 54 33)" fill="#ece8f4"/>
+    <rect x="50" y="40" width="10" height="62" rx="5" transform="rotate(-35 55 71)" fill="#c8bfdc"/>
+    <rect x="18" y="100" width="70" height="8" rx="4" fill="#f2561d"/>
   </svg>
-  <div class="mono volt">Auction closed</div>
-  <div class="ct">Orders accepted</div>
+  <div class="eyebrow">Auction closed</div>
+  <div class="ct">Orders <em>accepted</em></div>
 </div>
 
 <!-- 3. race -->
 <section class="screen race" id="s-race">
   <div class="race-head">
-    <div><div class="mono volt">Tomorrow, hour by hour</div><div class="t" id="race-day"></div></div>
-    <button class="skip mono" id="skip">Skip ›</button>
+    <div><div class="eyebrow">Tomorrow, hour by hour</div><h2 class="race-day" id="race-day"></h2></div>
+    <button class="chip" id="skip">Skip ›</button>
   </div>
   <div class="clock">
     <div class="ck-top">
-      <div><span class="k mono" id="ck-k">Hour</span><b class="v" id="ck-h">12 AM</b></div>
-      <div class="r"><span class="k mono" id="ck-k2">Real price</span><b class="v" id="ck-p">–</b><span class="s" id="ck-f"></span></div>
+      <div><span class="k" id="ck-k">Hour</span><b class="v" id="ck-h">12 AM</b></div>
+      <div class="r"><span class="k" id="ck-k2">Real price</span><b class="v" id="ck-p">–</b><span class="s" id="ck-f"></span></div>
     </div>
+    <div class="race-chart" id="race-chart"></div>
     <div class="rstrips">
       <span class="mono">You</span><div class="strip" id="rs-you"></div>
-      <span class="mono">Ours</span><div class="strip" id="rs-opt"></div>
-      <span></span><div class="strip-axis"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span></div>
+      <span class="mono">Optimizer</span><div class="strip" id="rs-opt"></div>
     </div>
   </div>
   <div class="lanes">
-    <div class="lane you" id="lane-you"><div class="lane-top"><span class="lane-name mono"><i></i>You<span class="lead-tag">Lead</span></span><span class="lane-cash" id="cash-you">$0</span></div>
+    <div class="lane you" id="lane-you"><div class="lane-top"><span class="lane-name"><i></i>You<span class="lead-tag">Lead</span></span><span class="lane-cash" id="cash-you">$0</span></div>
       <div class="lane-track"><span class="zero" id="zero-you"></span><i id="bar-you"></i></div></div>
-    <div class="lane opt" id="lane-opt"><div class="lane-top"><span class="lane-name mono"><i></i>Optimizer<span class="lead-tag">Lead</span></span><span class="lane-cash" id="cash-opt">$0</span></div>
+    <div class="lane opt" id="lane-opt"><div class="lane-top"><span class="lane-name"><i></i>Optimizer<span class="lead-tag">Lead</span></span><span class="lane-cash" id="cash-opt">$0</span></div>
       <div class="lane-track"><span class="zero" id="zero-opt"></span><i id="bar-opt"></i></div></div>
   </div>
   <div class="receipt-card">
-    <div class="card-t"><span class="mono">Your receipt</span><span class="mono dim">real prices</span></div>
+    <div class="card-t"><span class="mono">Your receipt</span><span class="mono">real prices</span></div>
     <ol class="receipt" id="receipt"></ol>
     <p class="rc-foot">Amounts include $5/MWh battery wear.</p>
   </div>
-  <button class="btn primary" id="to-result" hidden>See your result <span class="arrow">→</span></button>
+  <button class="cta" id="to-result" hidden>See your result</button>
 </section>
 
 <!-- 4. result -->
 <section class="screen result" id="s-result">
-  <div class="mono volt" id="res-eyebrow"></div>
-  <div class="badge" id="res-badge"></div>
-  <div class="res-label">You earned, at tomorrow's real prices</div>
-  <div class="res-big" id="res-big">$0</div>
-  <div class="res-sub" id="res-sub"></div>
+  <div class="res-head">
+    <div class="eyebrow" id="res-eyebrow"></div>
+    <div class="badge" id="res-badge"></div>
+    <div class="res-label">You earned, at tomorrow's real prices</div>
+    <div class="res-big" id="res-big">$0</div>
+    <div class="res-sub" id="res-sub"></div>
+  </div>
 
   <div class="card">
     <div class="vs">
-      <div class="side you"><span class="mono">You</span><b id="vs-you"></b></div>
-      <div class="x">VS</div>
-      <div class="side opt"><span class="mono">Optimizer</span><b id="vs-opt"></b></div>
+      <div class="side you"><span class="mono"><i></i>You</span><b id="vs-you"></b></div>
+      <div class="x">vs</div>
+      <div class="side opt"><span class="mono"><i></i>Optimizer</span><b id="vs-opt"></b></div>
     </div>
     <div class="tug"><i class="a" id="tug-a" style="width:50%"></i><i class="b" id="tug-b" style="width:50%"></i></div>
     <p class="verdict" id="verdict"></p>
@@ -144,7 +166,7 @@
     <div id="res-chart"></div>
     <div class="legend">
       <span><i class="lg-line dash"></i>Our forecast</span><span><i class="lg-line"></i>Real price</span>
-      <span><i class="lg-box" style="background:rgba(26,167,221,.45)"></i>You buy</span><span><i class="lg-box" style="background:rgba(238,116,48,.5)"></i>You sell</span>
+      <span><i class="lg-box buy"></i>You buy</span><span><i class="lg-box sell"></i>You sell</span>
     </div>
   </div>
 
@@ -155,10 +177,10 @@
   </div>
 
   <div class="card again-card">
-    <p class="again-t">The real auction runs every day: once orders are in, they are locked, but tomorrow brings a new one. Use what you just learned.</p>
+    <p class="again-t">The real auction runs every day. Once orders are in they are locked, but tomorrow brings a new one. Use what you just learned.</p>
     <div class="actions">
-      <button class="btn primary" id="again">Try this day again <span class="arrow">↻</span></button>
-      <button class="btn ghost" id="next"></button>
+      <button class="cta" id="again">Try this day again ↻</button>
+      <button class="cta ghost" id="next"></button>
     </div>
   </div>
   <p class="foot">Battery 100 MW / 200 MWh · 90% round trip · $5/MWh wear · energy left at midnight is sold in the last hour.<br>Method and code: github.com/KimChen001/battery-forecast-optimizer</p>
