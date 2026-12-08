@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can you beat the optimizer? · Presenter screen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="stage.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="live-dot"></span><b>Can you beat the optimizer?</b><span class="mono">15.774 / 15.780 · Group 6</span></div>
+  <nav class="tabs">
+    <button data-tab="join" class="on"><kbd>1</kbd>Scan to play</button>
+    <button data-tab="reveal"><kbd>2</kbd>The race</button>
+    <button data-tab="any"><kbd>3</kbd>Any day of 2025</button>
+  </nav>
+</header>
+
+<section class="tab" id="t-join">
+  <div class="join-left">
+    <div class="mono volt">Live demo · ERCOT day-ahead auction · real 2025 prices</div>
+    <h1>Can you beat<br>the <span class="volt">optimizer</span>?</h1>
+    <ol class="steps">
+      <li><span class="k">01</span><span>Scan the code with your phone camera</span></li>
+      <li><span class="k">02</span><span>Buy and sell one real day of 2025, using <b>our forecast</b></span></li>
+      <li><span class="k">03</span><span>Watch the day play out against <b>the optimizer</b></span></li>
+    </ol>
+    <div class="url" id="url"></div>
+    <div class="room-count" id="room-count" hidden></div>
+  </div>
+  <div class="join-right"><div class="qr"><img src="qr.svg" alt="QR code that opens the game"></div></div>
+</section>
+
+<section class="tab" id="t-reveal" hidden>
+  <div class="rv-top">
+    <div><div class="mono volt" id="rv-eyebrow"></div><div class="rv-title" id="rv-title"></div><div class="rv-blurb" id="rv-blurb"></div></div>
+    <div class="chips" id="rv-days"></div>
+  </div>
+  <div class="rv-main">
+    <div class="card">
+      <div class="chart-head"><div><div class="mono" style="color:var(--ink3)">Clearing price</div><div class="now" id="rv-now">Ready</div></div><div class="now-price" id="rv-price"></div></div>
+      <div class="chart-box" id="rv-chart"></div>
+      <div class="legend"><span><i class="lg-line dash"></i>Our forecast</span><span><i class="lg-line"></i>Real price</span>
+        <span><i class="lg-box" style="background:var(--charge)"></i>Buy</span><span><i class="lg-box" style="background:var(--sell)"></i>Sell</span></div>
+    </div>
+    <div class="card side" id="rv-side"></div>
+  </div>
+  <div class="rv-foot">
+    <div class="dots" id="rv-dots"></div>
+    <div><span class="hint" id="rv-hint">→ or clicker to advance · ← back</span>
+      <button class="next ghost" id="rv-back">Back</button><button class="next" id="rv-next">Next</button></div>
+  </div>
+</section>
+
+<section class="tab" id="t-any" hidden>
+  <div class="any-top">
+    <div class="any-day" id="any-day"></div>
+    <button class="icon-btn" id="any-prev" aria-label="Previous day">&#8249;</button>
+    <input type="date" id="any-date" min="2025-01-01" max="2025-12-31">
+    <button class="icon-btn" id="any-next" aria-label="Next day">&#8250;</button>
+    <div class="chips" id="any-picks"></div>
+  </div>
+  <div class="any-main">
+    <div class="card">
+      <div class="edit-hint">Drag the dashed forecast. The optimizer re-plans instantly and is paid the real prices.</div>
+      <div class="chart-box" id="any-chart"></div>
+      <div class="legend"><span><i class="lg-line dash"></i>Forecast (drag it)</span><span><i class="lg-line"></i>Real price</span>
+        <span><i class="lg-box" style="background:var(--charge)"></i>Buy</span><span><i class="lg-box" style="background:var(--sell)"></i>Sell</span></div>
+    </div>
+    <div class="card">
+      <div class="kpis">
+        <div class="kpi"><div class="l mono">Forecast error (MAE)</div><div class="v" id="k-mae"></div><div class="d" id="k-mae-d"></div></div>
+        <div class="kpi"><div class="l mono">Profit, this forecast</div><div class="v" id="k-profit"></div><div class="d" id="k-profit-d"></div></div>
+      </div>
+      <div class="refs">
+        <div><span>Our forecast + optimizer</span><b id="r-ours"></b></div>
+        <div><span>Perfect hindsight</span><b id="r-best"></b></div>
+        <div><span>Yesterday's prices + rule of thumb</span><b id="r-base"></b></div>
+      </div>
+      <div class="presets">
+        <button data-p="reset">Our forecast</button>
+        <button data-p="shift">Every hour +$20</button>
+        <button data-p="yday">Copy yesterday</button>
+        <button data-p="flat">Flat at the daily average</button>
+      </div>
+      <div class="insight" id="insight"></div>
+    </div>
+  </div>
+</section>
+
+<script src="config.js"></script>
+<script src="data_game.js"></script>
+<script src="data_year.js"></script>
+<script src="core.js"></script>
+<script src="charts.js"></script>
+<script src="stage.js"></script>
+</body>
+</html>
