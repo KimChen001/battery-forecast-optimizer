@@ -194,10 +194,10 @@
     const hint = $("hint");
     hint.className = "hint warn";
     hint.textContent = f === "empty"
-      ? `Your battery is empty at ${Core.hourLabel(h)}. Buy power in an earlier hour first.`
-      : `Your battery is already full at ${Core.hourLabel(h)}. Sell in an earlier hour first.`;
+      ? `Nothing left to sell at ${Core.hourLabel(h)}. The battery holds about 2 hours of buying, and about a tenth is lost on the way. Buy in an earlier hour first.`
+      : `The battery is already full at ${Core.hourLabel(h)}. It holds about 2 hours of buying. Sell in an earlier hour first.`;
     clearTimeout(warnTimer);
-    warnTimer = setTimeout(update, 2600);
+    warnTimer = setTimeout(update, 4500);
   }
 
   // The whole day at a glance above the list: forecast columns lit by your orders, the battery's charge
@@ -284,11 +284,13 @@
       const m = r.querySelector(".money");
       m.className = "money";
       if (f) m.textContent = f === "full" ? "battery full: does nothing" : "battery empty: does nothing";
-      else if (a === 1) { m.textContent = `you pay ${Core.money(p * sim.c[h])}` + (sim.c[h] < 99 ? ` · ${Math.round(sim.c[h])} MW, then full` : ""); m.classList.add("c"); }
+      //   keeps "11 MW, then full" and "profit +$X" whole when the narrow column wraps
+      else if (a === 1) { m.textContent = `you pay ${Core.money(p * sim.c[h])}` + (sim.c[h] < 99 ? ` · ${Math.round(sim.c[h])} MW, then full` : ""); m.classList.add("c"); }
       else if (a === 2 || sim.d[h] > 0.5) {
         const gain = sim.d[h] * (p - K) - avg * (sim.d[h] / E);
         m.innerHTML = (a === 2 ? "you earn " : "leftover sold: ") + Core.money(p * sim.d[h]) +
-          ` · <b class="${gain >= 0 ? "up" : "down"}">${gain >= 0 ? "profit +" : "loss "}${Core.money(gain)}</b>`;
+          ` · <b class="${gain >= 0 ? "up" : "down"}">${gain >= 0 ? "profit&nbsp;+" : "loss&nbsp;"}${Core.money(gain)}</b>` +
+          (a === 2 && sim.d[h] < 99 ? `<br>${Math.round(sim.d[h])}&nbsp;MW, then&nbsp;empty` : "");
         m.classList.add("s");
       } else if (e > 0.5) {
         // no order here yet: what one hour of selling would make, against what the stored power cost
